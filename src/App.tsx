@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Flame, Search, ChevronDown, Swords, Skull, Users, Clock, Trophy, ShieldOff, Wind, Zap, Heart, Sparkles, Menu, X, Monitor, Gamepad2, Keyboard, Gauge, Cloud, Award } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Flame, Search, ChevronDown, Swords, Skull, Users, Clock, Trophy, ShieldOff, Wind, Zap, Heart, Sparkles, Menu, X, Monitor, Gamepad2, Keyboard, Gauge, Cloud, Award, ArrowDown, ArrowRight, Crown, Eye, Link2, LockOpen, Minus, Plus, RotateCcw, Target, Timer, Hammer, Crosshair, ListChecks, Trash2 } from "lucide-react";
 import heroAghori from "./assets/4f8864f039404a46-image_979f3c58e7d1.webp";
 import bhuLokaArt from "./assets/ccfbc25706e697a1-image_5882f17affe4.webp";
 import pretaLokaArt from "./assets/d3f473f9a1925f1d-image_88aec1162298.webp";
@@ -34,7 +34,7 @@ const FIGHTERS=[
 {name:"Kapalika Woman",role:"Tantra / Heavy · Unlock Final Arc, Stage 74",icon:Skull,color:"#8b5cf6",desc:"Rival across four fights, ally at the end. Slow kapala slams, tantra sigils, huge Bhairava-form uptime. The NG+ powerhouse.",stats:[["Power",100],["Speed",40],["Crowd",80],["Air",35]]},
 ];
 
-const NAV=[["overview","Overview"],["story","Story"],["loop","Core Loop"],["combat","Combat"],["fighters","Fighters"],["stages","All 78 Stages"],["enemies","Enemy Factions"],["progression","Progression"],["coop","Co-op & Replay"],["art","Art & Audio"],["pc","PC & Steam"],["production","Production"]];
+const NAV=[["overview","Overview"],["story","Story"],["loop","Core Loop"],["game-tree","Game Progression Tree"],["combat","Combat"],["moves","Hero Move List"],["fighters","Fighters"],["stages","All 78 Stages"],["enemies","Enemy List per Loka"],["progression","Progression"],["character-tree","Character Progression Tree"],["coop","Co-op & Replay"],["art","Art & Audio"],["pc","PC & Steam"],["prototype","Prototype Plan — Stage 1"],["production","Production"]];
 
 const ARC_ART:Record<string,{src:string;alt:string;title:string;caption:string}>={
   bhu:{src:bhuLokaArt,alt:"Concept art of Bhu Loka — the burning Kashi Smashana on the Ganga ghats",title:"Concept Art — Bhu Loka",caption:"Kashi Smashana · Stages 1–14"},
@@ -70,6 +70,613 @@ function Card({title,children}:{title:string;children:React.ReactNode}){
   return <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5"><h3 className="font-display font-bold text-lg text-[var(--gold2)] mb-2">{title}</h3><div className="text-sm leading-relaxed text-[var(--ash2)] space-y-2">{children}</div></div>;
 }
 
+/* ---------- Progression trees ---------- */
+function ZoomBar({zoom,setZoom,label}:{zoom:number;setZoom:(z:number)=>void;label:string}){
+  const btn="p-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:text-[var(--gold2)]";
+  return <div className="no-print flex items-center gap-2">
+    <span className="text-xs text-[var(--ash)] hidden sm:inline">{label}</span>
+    <button aria-label="Zoom tree out" className={btn} onClick={()=>setZoom(Math.max(0.5,+(zoom-0.1).toFixed(2)))}><Minus size={15}/></button>
+    <span className="text-sm font-semibold w-12 text-center">{Math.round(zoom*100)}%</span>
+    <button aria-label="Zoom tree in" className={btn} onClick={()=>setZoom(Math.min(1.4,+(zoom+0.1).toFixed(2)))}><Plus size={15}/></button>
+    <button aria-label="Reset tree zoom" className={btn} onClick={()=>setZoom(1)}><RotateCcw size={15}/></button>
+  </div>;
+}
+function Pips({level,color}:{level:number;color:string}){
+  return <span className="inline-flex gap-1 align-middle">{Array.from({length:6}).map((_,i)=>(
+    <span key={i} className="w-2.5 h-2.5 rounded-full border" style={{borderColor:color,background:i<level?color:"transparent"}}/>))}</span>;
+}
+
+const GAME_FLOW=[
+{num:"ARC 1",name:"Bhu Loka",range:"Stages 1–14",count:14,color:"#f97316",boss:"Blind Rakshasa Raja",bossStage:"Stage 14 · Arc Boss",unlocks:["Guru Skull recovered (Stage 9)","Trishul Prong 1 — Fire","Damru Shockwave"],allies:"Alone — Guru Skull only",diff:"I · Mortal",level:1},
+{num:"ARC 2",name:"Preta Loka",range:"Stages 15–26",count:12,color:"#a3a380",boss:"Hero's Preta Shadow",bossStage:"Stage 26 · Arc Boss",unlocks:["Yamaduta — playable fighter (Stage 22)","Kapala throw / soul drain"],allies:"Yamaduta + Preta army join",diff:"II · Hungry",level:2},
+{num:"ARC 3",name:"Smashana Loka",range:"Stages 27–39",count:13,color:"#e11d48",boss:"Kapalika Woman — 2nd Fight",bossStage:"Stage 39 · Arc Boss",unlocks:["Bhairava Form (Stage 34)","Dakini — playable fighter (Stage 38)"],allies:"Dakini + Yogini court join",diff:"III · Ashen",level:3},
+{num:"ARC 4",name:"Patala Loka",range:"Stages 40–54",count:15,color:"#22c55e",boss:"Hiranyaksha Echo",bossStage:"Stage 54 · Arc Boss",unlocks:["Trishul Prong 2 — Lightning / Poison (Stage 46)","Naga Warrior — playable fighter (Stage 50)"],allies:"Naga (Vasuki clan) + Danava revolt join",diff:"IV · Venomous",level:4},
+{num:"ARC 5",name:"Asura Loka · Hiranyapura",range:"Stages 55–68",count:14,color:"#d4a017",boss:"Andhaka's Herald, Blind Asura",bossStage:"Stage 68 · Arc Boss",unlocks:["Trishul Prong 3 — trishul complete (Stage 61)","Storm recall / forked throw mastered"],allies:"Danava host + surrendered Asura join",diff:"V · Golden War",level:5},
+{num:"ARC 6",name:"Andhaka Loka",range:"Stages 69–78",count:10,color:"#8b5cf6",boss:"FINAL BOSS: Andhaka Bhairava",bossStage:"Stage 78 · 3 Phases",unlocks:["Kapalika Woman — playable fighter (Stage 74)","Darkness Sense (Damru branch capstone)"],allies:"Kapalika + Army of All Lokas",diff:"VI · Darkness",level:6},
+];
+
+function GameTree(){
+  const [zoom,setZoom]=useState(0.85);
+  const [sel,setSel]=useState(0);
+  const A=GAME_FLOW[sel];
+  const spineArrow=<div className="relative z-10 flex justify-center py-1"><span className="rounded-full border border-[var(--line)] bg-[var(--bg)] p-1 text-[var(--gold)]"><ArrowDown size={16}/></span></div>;
+  return <div>
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[var(--ash2)]">
+        {GAME_FLOW.map(g=><span key={g.name} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded" style={{background:g.color}}/>{g.name}</span>)}
+      </div>
+      <ZoomBar zoom={zoom} setZoom={setZoom} label="Tree zoom"/>
+    </div>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--ash)] mb-4">
+      <span className="inline-flex items-center gap-1.5"><LockOpen size={14} className="text-[var(--gold2)]"/> Left branch = unlocks</span>
+      <span className="inline-flex items-center gap-1.5"><Users size={14} className="text-[var(--fire)]"/> Right branch = allies joining + difficulty</span>
+      <span className="inline-flex items-center gap-1.5"><Skull size={14} className="text-[var(--gold2)]"/> Boss gate</span>
+      <span>Click a loka node for its summary. Scroll inside the frame to pan.</span>
+    </div>
+
+    {/* Stage loop branch */}
+    <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--bg2)] px-4 py-3 mb-4">
+      <p className="text-[11px] tracking-[.25em] font-bold text-[var(--ash)] mb-2">EVERY STAGE, EVERY LOKA — THE GATE LOOP</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {["Stage arenas","Mini-Boss gate","Boss gate","Gate opens","Next loka"].map((s,i)=>(
+          <span key={s} className="flex items-center gap-2">
+            <span className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${i===3?"border-[var(--gold)] text-[var(--gold2)] bg-[var(--surface)]":"border-[var(--line)] bg-[var(--surface)]"}`}>{s}</span>
+            {i<4&&<ArrowRight size={15} className="text-[var(--gold)]"/>}
+          </span>))}
+        <span className="text-xs text-[var(--ash)]">↺ repeats 78 times, compositions hardening each loka</span>
+      </div>
+    </div>
+
+    <div className="overflow-auto rounded-2xl border border-[var(--line)] bg-[radial-gradient(ellipse_at_top,#241c17_0%,#141110_55%,#0c0a09_100%)] max-h-[860px]">
+      <div className="relative min-w-[1060px] px-8 py-8" style={{zoom} as any}>
+        <div className="absolute left-1/2 top-10 bottom-40 w-1 -translate-x-1/2 rounded bg-gradient-to-b from-[var(--fire)] via-[var(--gold)] to-[#8b5cf6] opacity-60"/>
+        {/* Start */}
+        <div className="relative z-10 mx-auto w-[440px] rounded-2xl border-2 border-[var(--fire)] bg-[var(--surface)] p-4 text-center shadow-[0_0_36px_rgba(249,115,22,.25)]">
+          <p className="text-[11px] tracking-[.3em] font-bold text-[var(--fire)]">START · STAGE 1</p>
+          <p className="font-display text-2xl font-black mt-1">Kashi Smashana</p>
+          <p className="text-xs text-[var(--ash2)] mt-1">The gate has fallen. Broken trishul, Guru Skull at your side, no shield.</p>
+        </div>
+        {GAME_FLOW.map((g,i)=>(
+          <div key={g.name}>
+            {spineArrow}
+            <div className="relative z-10 grid grid-cols-[1fr_420px_1fr] items-center">
+              {/* Unlock branch */}
+              <div className="flex items-center justify-end">
+                <div className="w-[280px] rounded-xl border bg-[var(--bg2)] p-3.5" style={{borderColor:g.color+"88"}}>
+                  <p className="text-[11px] tracking-[.2em] font-bold flex items-center gap-1.5" style={{color:g.color}}><LockOpen size={13}/> UNLOCKS</p>
+                  <ul className="mt-1.5 space-y-1 text-[13px] leading-snug text-[var(--ash2)]">
+                    {g.unlocks.map(u=><li key={u} className="[overflow-wrap:anywhere]">◆ {u}</li>)}
+                  </ul>
+                </div>
+                <span className="h-0.5 w-10 shrink-0" style={{background:g.color}}/><span className="w-2.5 h-2.5 rounded-full shrink-0 -ml-1" style={{background:g.color}}/>
+              </div>
+              {/* Loka node */}
+              <button onClick={()=>setSel(i)} className={`rounded-2xl border-2 bg-[var(--surface)] p-4 text-left transition ${sel===i?"shadow-[0_0_30px_rgba(212,160,23,.35)]":"opacity-95 hover:opacity-100"}`} style={{borderColor:g.color}}>
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] tracking-[.25em] font-bold" style={{color:g.color}}>{g.num}</span>
+                  <span className="text-xs font-bold rounded-full px-2.5 py-0.5 text-black" style={{background:g.color}}>{g.count} stages</span>
+                </span>
+                <span className="font-display block text-[26px] leading-tight font-black mt-1 [overflow-wrap:anywhere]">{g.name}</span>
+                <span className="block text-xs text-[var(--ash)]">{g.range}</span>
+                <span className="mt-2.5 flex items-start gap-2 text-sm"><Skull size={16} className="shrink-0 mt-0.5" style={{color:g.color}}/>
+                  <span><b className="[overflow-wrap:anywhere]">{g.boss}</b><span className="block text-xs text-[var(--ash)]">{g.bossStage}</span></span></span>
+                <span className="mt-3 flex flex-wrap items-center gap-1 text-[11px] text-[var(--ash)]">
+                  {["Stage","Mini-Boss","Boss","Gate Opens",i<5?"Next Loka":"Ending"].map((s,j)=>(
+                    <span key={s} className="flex items-center gap-1"><span className="rounded border border-[var(--line)] bg-black/30 px-1.5 py-0.5">{s}</span>{j<4&&<ArrowRight size={11} style={{color:g.color}}/>}</span>))}
+                </span>
+              </button>
+              {/* Ally / difficulty branch */}
+              <div className="flex items-center">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0 -mr-1 relative z-10" style={{background:g.color}}/><span className="h-0.5 w-10 shrink-0" style={{background:g.color}}/>
+                <div className="w-[280px] rounded-xl border border-[var(--line)] bg-[var(--bg2)] p-3.5">
+                  <p className="text-[11px] tracking-[.2em] font-bold text-[var(--fire)] flex items-center gap-1.5"><Users size={13}/> ARMY GROWS</p>
+                  <p className="mt-1.5 text-[13px] leading-snug text-[var(--ash2)] [overflow-wrap:anywhere]">{g.allies}</p>
+                  <p className="mt-2.5 text-[11px] tracking-[.2em] font-bold text-[var(--ash)] flex items-center gap-1.5"><Gauge size={13}/> DIFFICULTY {g.diff}</p>
+                  <p className="mt-1.5"><Pips level={g.level} color={g.color}/></p>
+                </div>
+              </div>
+            </div>
+          </div>))}
+        {spineArrow}
+        {/* Ending */}
+        <div className="relative z-10 mx-auto w-[440px] rounded-2xl border-2 border-[var(--gold)] bg-[var(--surface)] p-4 text-center shadow-[0_0_36px_rgba(212,160,23,.25)]">
+          <p className="text-[11px] tracking-[.3em] font-bold text-[var(--gold2)]">ENDING · WALK STAGE</p>
+          <p className="font-display text-2xl font-black mt-1">Return to Kashi</p>
+          <p className="text-xs text-[var(--ash2)] mt-1">Dawn on the ghats. Skull restored, trishul planted, gatekeeper seated.</p>
+        </div>
+        {/* Endgame branch */}
+        <div className="relative z-10 mx-auto mt-0 w-[760px]">
+          <div className="flex justify-center py-1"><span className="rounded-full border border-[var(--line)] bg-[var(--bg)] p-1 text-[var(--gold)]"><ArrowDown size={16}/></span></div>
+          <div className="relative h-5"><span className="absolute left-1/2 top-0 h-2.5 w-0.5 bg-[var(--gold)]"/>
+            <span className="absolute top-2.5 left-[16.6%] right-[16.6%] h-0.5 bg-[var(--gold)]"/>
+            {[16.6,50,83.3].map(p=><span key={p} className="absolute top-2.5 h-2.5 w-0.5 bg-[var(--gold)]" style={{left:`${p}%`}}/>)}
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            {[[Sparkles,"New Game+","Full roster + Bhairava Form from Stage 1, remixed arenas, Ashen difficulty."],
+              [Users,"Replay — 5 Fighters","Re-clear any loka as Yamaduta, Dakini, Naga or Kapalika; style-rank leaderboards."],
+              [Swords,"Co-op","2P drop-in through the whole descent; Steam Remote Play Together."]].map(([Icon,t,d]:any)=>(
+              <div key={t} className="rounded-xl border border-[var(--gold)]/60 bg-[var(--bg2)] p-4 text-center">
+                <Icon size={20} className="mx-auto text-[var(--gold2)]"/>
+                <p className="font-display font-bold mt-2">{t}</p>
+                <p className="text-xs text-[var(--ash2)] mt-1 leading-relaxed">{d}</p>
+              </div>))}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div className="mt-4 rounded-2xl border bg-[var(--surface)] p-5" style={{borderColor:A.color}}>
+      <p className="text-[11px] tracking-[.25em] font-bold" style={{color:A.color}}>{A.num} · {A.range.toUpperCase()} · {A.count} STAGES</p>
+      <h3 className="font-display text-2xl font-black mt-1">{A.name}</h3>
+      <div className="grid sm:grid-cols-3 gap-3 mt-3 text-sm text-[var(--ash2)]">
+        <p><b className="text-[var(--text)]">Boss gate:</b> {A.boss} <span className="text-[var(--ash)]">({A.bossStage})</span></p>
+        <p><b className="text-[var(--text)]">Unlocks:</b> {A.unlocks.join(" · ")}</p>
+        <p><b className="text-[var(--text)]">Allies & difficulty:</b> {A.allies} · {A.diff} <Pips level={A.level} color={A.color}/></p>
+      </div>
+    </div>
+  </div>;
+}
+
+const TIERS=[
+{t:"TIER 1",arc:"Bhu Loka",color:"#f97316"},{t:"TIER 2",arc:"Preta Loka",color:"#a3a380"},
+{t:"TIER 3",arc:"Smashana Loka",color:"#e11d48"},{t:"TIER 4",arc:"Patala Loka",color:"#22c55e"},
+{t:"TIER 5",arc:"Asura Loka",color:"#d4a017"},{t:"TIER 6",arc:"Andhaka Loka",color:"#8b5cf6"}];
+const HERO_BRANCHES=[
+{id:"trishul",name:"Trishul Branch",icon:Swords,color:"#f97316",tag:"Weapon · prongs are story beats",nodes:[
+["Broken Shaft","One prong snapped at the fallen gate. Light strings, throw-and-recall.","Start — Stage 1, Kashi Smashana"],
+["Prong 1 — Fire","Recovered with the Guru Skull (Stage 9); Preta reforging ignites it — throw leaves a burning trail.","Arc 1 story beat · ignites in Arc 2"],
+["Smashana-Forged Fork","Throw forks to a second target while Bhairava Form burns.","Tier 3 tantra purchase — ash"],
+["Prong 2 — Lightning / Poison","Second prong from Maya Asura's forge. Chain-lightning recall, poison on heavy slams.","Stage 46, Forge of Patala Upper"],
+["Prong 3 — Complete","Third prong from the Blood Temple. Full trishul: storm recall, three-way fork.","Stage 61, Blood Temple of Raktabija"],
+["Kailasa Gate / Andhaka Killer","The completed trishul turned on its maker — the only weapon that can wound the mirror.","Stage 78, final phase"]]},
+{id:"ash",name:"Ash / Body Branch",icon:Flame,color:"#e11d48",tag:"Survival · the form within",nodes:[
+["Ash Skin","Smashana ash hardens on skin: chip damage becomes ember meter.","Tier 1 tantra purchase — ash"],
+["Rudraksha Armor","Beads woven into the mala-armor; grab escapes, soul-drain resistance.","Tier 2 · hidden rudraksha beads"],
+["Kapala Heal","Spend banked souls through the kapala to mend mid-arena.","Kapala unlocks Arc 2 · heal node Tier 3"],
+["Bhairava Blood","Blood runs with pyre-fire: kills extend Bhairava meter, fire trails on strings.","Tier 4 tantra purchase — ash"],
+["Bhairava Form — Mastered","Base form unlocks Stage 34 (Arc 3); Tier 5 removes meter drain while killing.","Stage 34 unlock · mastered Tier 5"],
+["Permanent Bhairava / Gatekeeper","Form no longer ends — the NG+ capstone and the ending made playable.","Tier 6 · NG+ Ashen clear"]]},
+{id:"damru",name:"Damru / Mantra Branch",icon:Eye,color:"#8b5cf6",tag:"Control · sound and sight",nodes:[
+["Damru Shockwave","Radial knockback + brief slow. The only defensive tool — no shield, no block.","Start — Stage 1"],
+["Mantra Circle","Shockwave leaves a burning sigil that slows and marks everything inside.","Tier 2 tantra purchase — ash"],
+["Vetala Summon","Beat the damru twice: a bound Vetala fights beside you for one arena.","Tier 3 · Smashana Loka"],
+["Dakini Fire","Dakini teaches the sky-beat: shockwave launches, air-juggle starter.","Dakini joins Stage 38 · node Tier 4"],
+["Asura War Mantra","The beat echoes across Hiranyapura — shockwave chains between Raktabija clones.","Tier 5 tantra purchase — ash"],
+["Darkness Sense","Hear Andhaka in the black: enemy outlines pulse to the damru in dark arenas.","Tier 6 · built for Stage 78"]]},
+{id:"combat",name:"Combat Branch",icon:Zap,color:"#d4a017",tag:"Technique · strings and counters",nodes:[
+["Light Combo","Four-hit trishul string; fourth hit launches. The bread of every arena.","Start — Stage 1"],
+["Heavy Launcher","Guard-breaking prong slam that crumples mini-bosses and opens juggles.","Tier 2 tantra purchase — ash"],
+["Air Combo","Full aerial string learned under Dakini skies; dive finisher.","Tier 3 · Smashana Loka"],
+["Trishul Throw / Recall","Mouse-aimed pin-and-recall; hits out and back, forks per recovered prong.","Base throw Stage 1 · mastered Tier 4"],
+["Counter / Parry","Ash-step through an attack at the last frame: time slows, next hit crits.","Tier 5 tantra purchase — ash"],
+["Ultimate — Smashana Rage","Tandava slam: every pyre in the arena answers at once. Screen-clearing finisher.","Tier 6 · full style rank required"]]},
+];
+const FIGHTER_TREES=[
+{name:"Yamaduta",icon:Link2,color:"#a3a380",unlock:"Unlock Arc 2 · Stage 22",branches:[
+["Chain",["Chain Sweep","Pull the Pack","Hall of Chains"]],
+["Soul",["Soul Hook","Karma Mark","Yama's Verdict"]],
+["Warden",["Prison Guard","Chain Armor","Warden of the Dead"]]]},
+{name:"Dakini",icon:Wind,color:"#e11d48",unlock:"Unlock Arc 3 · Stage 38",branches:[
+["Air",["Double Jump","Air Juggle","Sky Dive"]],
+["Fire",["Ember Wings","Pyre Spiral","Smashana Phoenix"]],
+["Dance",["Blade Dance","Yogini Steps","Queen's Court"]]]},
+{name:"Naga Warrior",icon:Zap,color:"#22c55e",unlock:"Unlock Arc 4 · Stage 50",branches:[
+["Spear",["Long Spear","Coiled Counter","Vasuki Strike"]],
+["Poison",["Venom Tip","Poison Stack","Takshaka Bane"]],
+["Serpent",["Scale Guard","Shed Skin","Serpent Form"]]]},
+{name:"Kapalika Woman",icon:Skull,color:"#8b5cf6",unlock:"Unlock Arc 6 · Stage 74",branches:[
+["Tantra",["Sigil Trap","Ritual Circle","Gate Sigil"]],
+["Heavy",["Kapala Slam","Skull Crusher","Mountain Fall"]],
+["Bhairava",["Ash Hunger","Bhairava Blood","Smashana Queen"]]]},
+];
+
+function CharacterTree(){
+  const [zoom,setZoom]=useState(0.85);
+  const [filterB,setFilterB]=useState("all");
+  const [sel,setSel]=useState({b:1,n:4});
+  const B=HERO_BRANCHES[sel.b]; const N=B.nodes[sel.n];
+  return <div>
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div className="no-print flex flex-wrap gap-2">
+        {[{id:"all",name:"All branches",color:"#f5f0e8"},...HERO_BRANCHES].map(b=>(
+          <button key={b.id} onClick={()=>setFilterB(b.id)} className={`px-3.5 py-1.5 rounded-full border text-sm transition ${filterB===b.id?"text-black font-semibold":"border-[var(--line)] bg-[var(--surface)] text-[var(--ash2)]"}`}
+            style={filterB===b.id?{background:b.color,borderColor:b.color}:{}}>{b.name}</button>))}
+      </div>
+      <ZoomBar zoom={zoom} setZoom={setZoom} label="Tree zoom"/>
+    </div>
+    <p className="text-xs text-[var(--ash)] mb-4">Rows are power tiers aligned to the arcs (Tier 1 = Bhu … Tier 6 = Andhaka). Story unlocks — trishul prongs, Bhairava Form — land on their stage beats and power up again at their tier. Click any node for its unlock condition.</p>
+
+    <div className="overflow-auto rounded-2xl border border-[var(--line)] bg-[radial-gradient(ellipse_at_top,#241c17_0%,#141110_55%,#0c0a09_100%)] max-h-[900px]">
+      <div className="min-w-[1100px] px-6 py-7" style={{zoom} as any}>
+        <div className="mx-auto w-[420px] rounded-2xl border-2 border-[var(--fire)] bg-[var(--surface)] p-4 text-center shadow-[0_0_36px_rgba(249,115,22,.25)]">
+          <Flame size={22} className="mx-auto text-[var(--fire)]"/>
+          <p className="font-display text-2xl font-black mt-1">The Aghori</p>
+          <p className="text-xs text-[var(--ash2)]">Hero · starter fighter · ash, rudraksha, broken trishul, no shield</p>
+        </div>
+        <div className="relative h-7 mx-[4%]">
+          <span className="absolute left-1/2 top-0 h-3.5 w-0.5 bg-[var(--gold)]"/>
+          <span className="absolute top-3.5 left-[17%] right-[9%] h-0.5 bg-[var(--gold)]"/>
+          {[17,39.7,62.3,85].map(p=><span key={p} className="absolute top-3.5 h-3.5 w-0.5 bg-[var(--gold)]" style={{left:`${p}%`}}/>)}
+        </div>
+        <div className="grid grid-cols-[104px_repeat(4,1fr)] gap-x-4">
+          <div/>
+          {HERO_BRANCHES.map(b=>(
+            <div key={b.id} className={`rounded-xl border-2 bg-[var(--bg2)] p-3 text-center transition ${filterB!=="all"&&filterB!==b.id?"opacity-30":""}`} style={{borderColor:b.color}}>
+              <b.icon size={20} className="mx-auto" style={{color:b.color}}/>
+              <p className="font-display font-bold mt-1 leading-tight">{b.name}</p>
+              <p className="text-[11px] text-[var(--ash)] mt-0.5">{b.tag}</p>
+            </div>))}
+          {TIERS.map((tier,ti)=>(
+            <Fragment key={tier.t}>
+              <div className="flex flex-col items-center justify-center text-center px-1">
+                <span className="w-3.5 h-3.5 rounded-full border-2" style={{borderColor:tier.color,background:tier.color+"55"}}/>
+                <span className="text-[11px] tracking-[.15em] font-bold mt-1.5" style={{color:tier.color}}>{tier.t}</span>
+                <span className="text-[11px] text-[var(--ash)] leading-tight">{tier.arc}</span>
+              </div>
+              {HERO_BRANCHES.map((b,bi)=>{const node=b.nodes[ti];const active=sel.b===bi&&sel.n===ti;return(
+                <div key={b.id+tier.t} className={`transition ${filterB!=="all"&&filterB!==b.id?"opacity-25":""}`}>
+                  <div className="flex justify-center py-0.5"><ArrowDown size={14} style={{color:b.color}}/></div>
+                  <button onClick={()=>setSel({b:bi,n:ti})} className={`w-full rounded-xl border bg-[var(--surface)] p-3 text-left transition hover:border-[var(--gold2)] ${active?"shadow-[0_0_24px_rgba(212,160,23,.35)]":""}`}
+                    style={{borderColor:active?"var(--gold2)":b.color+"77",borderLeftWidth:5,borderLeftColor:b.color}}>
+                    <span className="block text-[10px] tracking-[.18em] font-bold" style={{color:tier.color}}>{tier.t} · {tier.arc.toUpperCase()}</span>
+                    <span className="block font-semibold text-[15px] leading-snug mt-0.5 [overflow-wrap:anywhere]">{node[0]}</span>
+                    <span className="block text-xs text-[var(--ash)] leading-snug mt-1">{node[1]}</span>
+                  </button>
+                </div>);})}
+            </Fragment>))}
+        </div>
+        <div className="mt-6 mx-auto w-[560px] rounded-xl border border-[var(--gold)]/70 bg-[var(--bg2)] p-3.5 text-center">
+          <Crown size={18} className="mx-auto text-[var(--gold2)]"/>
+          <p className="text-sm mt-1"><b>All four capstones converge:</b> Andhaka Killer + Permanent Bhairava + Darkness Sense + Smashana Rage — the Gatekeeper build for NG+.</p>
+        </div>
+      </div>
+    </div>
+
+    <div className="mt-4 rounded-2xl border bg-[var(--surface)] p-5" style={{borderColor:B.color}}>
+      <p className="text-[11px] tracking-[.25em] font-bold" style={{color:B.color}}>{B.name.toUpperCase()} · {TIERS[sel.n].t} · {TIERS[sel.n].arc.toUpperCase()}</p>
+      <h3 className="font-display text-2xl font-black mt-1">{N[0]}</h3>
+      <p className="text-sm text-[var(--ash2)] mt-2">{N[1]}</p>
+      <p className="text-sm mt-2 flex items-center gap-2"><LockOpen size={15} className="text-[var(--gold2)] shrink-0"/><span><b>Unlock:</b> {N[2]}</span></p>
+    </div>
+
+    <h3 className="font-display text-2xl font-bold mt-10 mb-1">The Other Four Fighters</h3>
+    <p className="text-sm text-[var(--ash)] mb-4">Each unlocks mid-descent with three branches of their own, tiered the same way (Tier 1 at unlock → capstone).</p>
+    <div className="grid md:grid-cols-2 gap-4">
+      {FIGHTER_TREES.map(f=>(
+        <div key={f.name} className="rounded-2xl border bg-[var(--bg2)] p-5" style={{borderColor:f.color+"88"}}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2.5"><f.icon size={24} style={{color:f.color}}/><span className="font-display text-xl font-black">{f.name}</span></p>
+            <span className="text-[11px] font-bold tracking-wide rounded-full px-2.5 py-1 text-black" style={{background:f.color}}>{f.unlock}</span>
+          </div>
+          <div className="relative h-5 mx-[8%] mt-2">
+            <span className="absolute left-1/2 top-0 h-2.5 w-0.5" style={{background:f.color}}/>
+            <span className="absolute top-2.5 left-[16.6%] right-[16.6%] h-0.5" style={{background:f.color}}/>
+            {[16.6,50,83.3].map(p=><span key={p} className="absolute top-2.5 h-2.5 w-0.5" style={{left:`${p}%`,background:f.color}}/>)}
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {f.branches.map(([bname,nodes]:any)=>(
+              <div key={bname}>
+                <p className="text-center text-[11px] tracking-[.2em] font-bold mb-1" style={{color:f.color}}>{bname.toUpperCase()}</p>
+                {nodes.map((n:string,ni:number)=>(
+                  <div key={n}>
+                    {ni>0&&<div className="flex justify-center py-0.5"><ArrowDown size={12} style={{color:f.color}}/></div>}
+                    <div className={`rounded-lg border bg-[var(--surface)] px-2 py-2 text-center text-[13px] leading-tight [overflow-wrap:anywhere] ${ni===2?"font-bold":""}`}
+                      style={{borderColor:ni===2?f.color:"var(--line)"}}>{n}{ni===2&&<span className="block text-[10px] tracking-[.15em] mt-0.5" style={{color:f.color}}>CAPSTONE</span>}</div>
+                  </div>))}
+              </div>))}
+          </div>
+        </div>))}
+    </div>
+  </div>;
+}
+
+/* ---------- Enemy list per loka ---------- */
+const ENEMY_LOKAS:{id:string;arc:string;name:string;range:string;color:string;weakness:string;enemies:[string,string,string,string][]}[]=[
+{id:"bhu",arc:"ARC 1",name:"Bhu Loka",range:"Stages 1–14",color:"#f97316",weakness:"Fire · Damru shockwave — burn the swarm, beat the pack back",enemies:[
+["Bhuta","Swarm grabber","Shambling pyre-ghosts that rush in numbers and latch on, dragging the hero toward the flames","Fire kills fast; damru shakes off every latch at once"],
+["Pisacha","Fast pack hunter","Sprints on all fours, wall-jumps off temples and pyres, strikes from above and behind","Damru mid-leap knocks them out of the air; fire trails cut off wall routes"],
+["Possessed Human","Front blocker","Villager bodies with tantrik sigils — block everything from the front, slow turning","Weak back: ash-step behind, or heavy overhead to break the guard"],
+["Vetala","Long-arm grabber","Corpse-spirit with arms twice body length; snatches from mid-range and slams","Damru on the grab wind-up; burn the pyre it clings to"],
+["Rakshasa Scout","Spear & shield trooper","Shield wall advance, spear poke from behind the shield, calls Pisacha packs","Heavy launcher breaks the shield; trishul throw pins the spear arm"]]},
+{id:"preta",arc:"ARC 2",name:"Preta Loka",range:"Stages 15–26",color:"#a3a380",weakness:"Mantra Circle — nothing teleports, feeds or copies inside the sigil",enemies:[
+["Preta","Teleporting hunger grabber","Vanishes in ash, reappears behind the hero for a soul-draining hunger grab","Mantra Circle blocks the teleport; damru interrupts the grab"],
+["Hungry Preta Giant","Devourer / healer","Eats smaller Pretas mid-fight to heal; belly swells and glows after each meal","Stomach is the weak point — hit it while it feeds, inside a Mantra Circle so no food teleports in"],
+["Karma Mirror","Combo copier","Mirrors the hero's last completed combo back at him, same speed, same strings","Change your rhythm — it cannot copy what you have not repeated; Mantra Circle shatters the mirror"],
+["Corrupted Yamaduta","Chain puller","Yama's fallen enforcer: chain hook drags the hero into Preta packs, chain sweep clears space","Parry the chain to yank him off balance; Mantra Circle anchors you against the pull"],
+["Asura Jailer","Heavy shockwave brute","Prison keys as flails; ground slam sends a ring shockwave down the cell rows","Jump or ash-step the ring; punish the slow recovery"],
+["Asura Judge","Heavy shockwave caster","Reads a sentence, then a delayed shockwave erupts under the hero's feet","Keep moving until the gavel falls; Mantra Circle silences the sentence"]]},
+{id:"smashana",arc:"ARC 3",name:"Smashana Loka",range:"Stages 27–39",color:"#e11d48",weakness:"Trishul throw anti-air · Damru interrupt — bring the sky down, stop the ritual",enemies:[
+["Dakini Scout","Flying claw diver","Circles above the arena, dives with crossed claws, climbs before ground strings reach her","Trishul throw anti-air pins her to the ground for a full juggle"],
+["Yogini","Fire-skull caster","Hurls burning skulls from inside a magic circle that buffs every Kapalika nearby","Damru interrupt breaks the cast; throw through the circle to scatter it"],
+["Kapalika","Mirror fighter","Fights like the hero — light strings, ash-step, counters — and lays tantra traps between exchanges","Bait the counter, parry it back; damru clears his traps"],
+["False Bhairava","Fire-trishul boss type","Kapalika wearing the form: burning trishul throws, fire trails, uninterruptible strings","Dodge the throw, punish the recall; save Bhairava Form for his second phase"]]},
+{id:"patala",arc:"ARC 4",name:"Patala Loka",range:"Stages 40–54",color:"#22c55e",weakness:"Parry · Heavy launcher — break the shield wall, turn the spear aside",enemies:[
+["Naga Warrior (Takshaka)","Spear & poison shield wall","Locked shield line, poison-tipped spears poking over the top, venom stacks on every hit","Heavy launcher breaks the wall; parry a spear to open the line"],
+["Takshaka Duelist","Dual-spear skirmisher","Twin spears, spinning poison cloud that lingers and denies ground","Parry the first spear, counter inside the cloud's edge; never fight standing in venom"],
+["Danava Brute","Heavy hammer / lava armor","Forge-worker in cooling lava plate; hammer slams crack the floor into lava seams","Heavy strings crack the armor plate by plate; parry the overhead for a stagger"],
+["Maya Illusion","Fake ally deceiver","Wears the face of Yamaduta, Dakini or the Guru — attacks when trusted","Shadow tell: illusions cast no shadow and the damru beat makes them flicker"],
+["Giant Serpent","Bite & tail sweeper","Arena-scale serpent: lunging bite from one side, tail sweep clearing the other","Bait the bite into a pillar, climb the stunned head; jump the tail"]]},
+{id:"asura",arc:"ARC 5",name:"Asura Loka · Hiranyapura",range:"Stages 55–68",color:"#d4a017",weakness:"Heavy attacks · Bhairava Form · Fire — crack the gold, burn the blood",enemies:[
+["Asura Elite","Armored combo breaker","Golden plate shrugs off light strings; breaks out of juggles with a pommel counter","Heavy attacks crack the armor first; only then do light strings hold"],
+["Raktabija Clone","Blood cloner","Every drop of spilled blood stands up as another clone — killing one makes two","Burn the blood before it rises: fire prong, pyres, Bhairava trails"],
+["Chanda & Munda","Headless brute + flying head","Chanda's headless body swings blind and huge while Munda's flying head bites and directs him","Kill Munda first and Chanda swings at nothing; heavy launcher grounds the head"],
+["Shape-Shifter","Form changer","Man with a blade, buffalo charge, lion pounce — changes form mid-combo","Each form has one tell and one punish: sidestep the buffalo, parry the lion, heavy the man"],
+["Twin King Guards","Perfect-defense pair","Two guards, one shield rhythm — while together, nothing gets through","Separate them: damru, throw-pin or arena geometry. Alone, each is mortal"]]},
+{id:"andhaka",arc:"ARC 6",name:"Andhaka Loka",range:"Stages 69–78",color:"#8b5cf6",weakness:"Darkness Sense · Damru — hear them before you see them",enemies:[
+["Blind Pisacha & Priests","Sound fighters","Hunt by ear in pitch-black arenas; freeze and turn toward every footstep and string","Darkness Sense outlines them to the damru beat; a damru blast deafens and staggers the pack"],
+["Mahishasura Echo","Dead king echo — charge","The buffalo king's echo: arena charges, horn gores, tramples through light strings","Sidestep into the wall, heavy the exposed flank — as Durga taught"],
+["Hiranyakashipu Echo","Dead king echo — pride","Fights at thresholds, dawn-lit and dusk-lit, untouchable in full light or full dark","Drag the fight to the doorway line; Darkness Sense shows where the light ends"],
+["Shumbha Echo","Dead king echo — desire","Summons illusions of everything the hero wants; strikes from inside the vision","Damru dispels the vision; the real Shumbha never speaks"],
+["Raktabija Echo","Dead king echo — blood","The original blood-cloner at full strength, in darkness","Fire prong and Bhairava trails burn every drop; Darkness Sense tracks the pools"],
+["Andhaka Senapati","Summoner general","Commands the Army of All Lokas — summons Bhuta, Preta, Dakini, Naga and Asura waves","Ignore the summons, burn the Senapati: damru interrupts every summon cast"]]},
+];
+
+function EnemyList(){
+  const [filter,setFilter]=useState("all");
+  const shown=ENEMY_LOKAS.filter(l=>filter==="all"||l.id===filter);
+  return <div className="mt-6">
+    <div className="no-print flex flex-wrap gap-2 mb-4">
+      {[{id:"all",name:"All Lokas",color:"#f5f0e8"},...ENEMY_LOKAS].map(l=>(
+        <button key={l.id} onClick={()=>setFilter(l.id)} className={`px-3.5 py-1.5 rounded-full border text-sm transition ${filter===l.id?"text-black font-semibold":"border-[var(--line)] bg-[var(--surface)] text-[var(--ash2)]"}`}
+          style={filter===l.id?{background:l.color,borderColor:l.color}:{}}>{l.name}</button>))}
+    </div>
+    <div className="grid xl:grid-cols-2 gap-4 items-start">
+      {shown.map(l=>(
+        <div key={l.id} className="rounded-2xl border bg-[var(--bg2)] overflow-hidden" style={{borderColor:l.color+"88"}}>
+          <div className="p-4 pb-3 flex items-start gap-3">
+            <span className="w-2 self-stretch rounded-full shrink-0" style={{background:l.color}}/>
+            <div className="min-w-0">
+              <p className="text-[11px] tracking-[.25em] font-bold" style={{color:l.color}}>{l.arc} · {l.range.toUpperCase()}</p>
+              <h3 className="font-display text-xl font-black leading-tight">{l.name}</h3>
+              <p className="text-xs mt-1.5 flex items-start gap-1.5 text-[var(--ash2)]"><Crosshair size={14} className="shrink-0 mt-0.5" style={{color:l.color}}/><span><b className="text-[var(--gold2)]">Loka weakness:</b> {l.weakness}</span></p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[580px]">
+              <thead><tr className="bg-[var(--surface2)] text-left"><th className="p-3 font-display text-[var(--gold2)]">Enemy</th><th className="p-3 font-display text-[var(--gold2)]">Role</th><th className="p-3 font-display text-[var(--gold2)]">Attack</th><th className="p-3 font-display text-[var(--gold2)]">Weakness</th></tr></thead>
+              <tbody className="[&_td]:p-3 [&_td]:align-top [&_tr]:border-t [&_tr]:border-[var(--line)] text-[var(--ash2)]">
+                {l.enemies.map(e=>(
+                  <tr key={e[0]}><td className="font-semibold text-[var(--text)]">{e[0]}</td><td>{e[1]}</td><td>{e[2]}</td><td>{e[3]}</td></tr>))}
+              </tbody>
+            </table>
+          </div>
+        </div>))}
+    </div>
+    <p className="text-sm text-[var(--ash)] mt-4 flex gap-2"><ShieldOff size={16} className="text-[var(--fire)] shrink-0 mt-0.5"/> Design rule holds for every row: each attack is dodgeable, parryable or interruptible, and each weakness is a tool the player already owns by that loka — fire and damru in Bhu, Mantra Circle in Preta, anti-air throw in Smashana, parry and heavy launcher in Patala, Bhairava and fire in Asura, Darkness Sense in Andhaka.</p>
+  </div>;
+}
+
+/* ---------- Hero move list ---------- */
+const MOVE_GROUPS:{id:string;name:string;color:string;cols:[string,string,string,string];rows:[string,string,string,string][]}[]=[
+{id:"core",name:"Core Moves",color:"#f97316",cols:["Move","Keyboard + Mouse","Controller","What it does"],rows:[
+["Light ×4 — Slash, Slash, Spin, Thrust","Left mouse ×4","X ×4","Fast trishul string. Hits 1–2 slash, hit 3 spins and clears space, hit 4 thrusts and launches. Cancels into throw or damru at any point."],
+["Heavy — Overhead Launcher","Right mouse (hold to charge)","Y (hold to charge)","Overhead prong slam. Launches grounded enemies, breaks shields and guard (Possessed Human, Rakshasa Scout, Naga wall)."],
+["Air Light ×3","Left mouse ×3 in air","X ×3 in air","Aerial trishul string that holds the juggle and builds style rank."],
+["Air Heavy — Dive","Right mouse in air","Y in air","Diving prong slam to the ground — ground bounce on light enemies, ends the juggle on your terms."],
+["Ash Dash","Shift + WASD","B + left stick","Ash-dissolve dash with i-frames. No block button — this, positioning and the damru are the defence."],
+["Parry — Kapala Counter","C, tapped on impact","LT, tapped on impact","Deflect with the kapala at the last frame: time slows, next hit crits. The answer to Naga spears, Kapalika counters, lion pounce."],
+["Grab — Throw / Wall Slam","E near a staggered enemy","A near a staggered enemy (prompt)","Seize and hurl: into a pyre, off a ghat, or wall-slam for a bounce into a fresh string. Context prompt, fully remappable."],
+["Jump","Space","A","Single jump for the Aghori (Dakini double-jumps). Jump cancels light strings for air routes."]]},
+{id:"trishul",name:"Trishul Branch",color:"#d4a017",cols:["Move","Keyboard + Mouse","Controller","What it does"],rows:[
+["Throw / Recall — Pin","F (hold to mouse-aim)","RT (hold to aim, stick)","Throw-and-recall. Pins one enemy where it lands — including Dakini Scouts out of the sky — and hits again on the way back."],
+["Prong 1 — Fire","Automatic on throw / heavy","Automatic on throw / heavy","Recovered Stage 9, ignited in Preta Loka. Throw leaves a burning trail; burns Raktabija blood before it clones."],
+["Prong 2 — Chain Lightning / Poison","Automatic on recall / heavy","Automatic on recall / heavy","Forged Stage 46 in Patala. Recall arcs chain lightning between packed enemies; heavy slams stack poison."],
+["Prong 3 — Kailasa Pierce","F, charged (hold)","RT, charged (hold)","Completed Stage 61. Charged throw pierces armor and lines of enemies — Asura Elite plate, Twin Guard shields, the mirror himself."]]},
+{id:"damru",name:"Damru / Mantra Branch",color:"#8b5cf6",cols:["Move","Keyboard + Mouse","Controller","What it does"],rows:[
+["Damru Shockwave — 360°","Q","LB","Radial knockback and brief slow in every direction. Breaks surrounds, shakes off Bhuta latches, deafens blind enemies. Cooldown resets on kill streaks."],
+["Mantra Circle","Q, held","LB, held","Burning sigil on the ground: anti-teleport (Preta), anti-copy (Karma Mirror), anchors against chain pulls, slowly heals the hero standing inside."],
+["Vetala Summon","Q, double-tap","LB, double-tap","Beat the damru twice: a bound Vetala fights beside you for one arena, long arms pulling stragglers into your strings."],
+["Darkness Sense","Passive — damru beat","Passive — damru beat","Tier 6 capstone. In dark arenas, enemy outlines pulse in time with the damru. Built for Andhaka Loka and Stage 78."]]},
+{id:"ash",name:"Ash / Bhairava Branch",color:"#e11d48",cols:["Move","Keyboard + Mouse","Controller","What it does"],rows:[
+["Kapala Heal — Risky","R (hold)","RB (hold)","Spend banked souls through the kapala to mend mid-arena. Long, interruptible channel — heal inside a Mantra Circle or not at all."],
+["Ash Armor — Kill Streak","Passive","Passive","Kills harden smashana ash on skin: chip damage becomes ember meter, grab escapes get faster the longer the streak burns."],
+["Bhairava Form","V","LT + RT","Unlocked Stage 34. Meter transformation: more damage, more speed, fire trails, uninterruptible strings — but health slowly drains while it burns. Kills feed the meter."],
+["Ultimate — Smashana Rage","V in Bhairava Form, full meter","LT + RT in Bhairava Form, full meter","Tandava slam: every pyre in the arena explodes at once. Screen-clearing finisher; ends the form. Needs full style rank."]]},
+{id:"fighters",name:"Other Fighters — Same Inputs",color:"#22c55e",cols:["Fighter","Light / Heavy (same inputs)","Special — Q / LB · R / RB","Signature"],rows:[
+["Yamaduta — Chain","Chain sweeps instead of slashes; heavy is an overhead chain slam that pulls the pack together","Q: chain wave drags every enemy in front into one kill zone · R: soul hook","Crowd control: the whole arena ends up where his chain says it ends."],
+["Dakini — Air Fire","Fast claw strings; heavy launches her with the enemy; double jump, full air strings","Q: ember-wing burst, air-juggle starter · R: pyre spiral dive","Lives above the fight — fragile grounded, untouchable airborne."],
+["Naga Warrior — Spear Poison","Long spear strings at reach; heavy is a coiled counter stance, release to strike","Q: venom cloud at spear-point · R: poison stack detonation","Boss melter: poison stacks while he stays out of grab range."],
+["Kapalika Woman — Tantra Heavy","Slow kapala slams; heavy plants a tantra sigil that detonates on the next hit","Q: ritual circle trap · R: skull-crusher grab","NG+ powerhouse: huge Bhairava-form uptime, every hit is an event."]]},
+];
+
+function MoveList(){
+  const [tab,setTab]=useState("core");
+  const G=MOVE_GROUPS.find(g=>g.id===tab)??MOVE_GROUPS[0];
+  return <div>
+    <div className="no-print flex flex-wrap gap-2 mb-4">
+      {MOVE_GROUPS.map(g=>(
+        <button key={g.id} onClick={()=>setTab(g.id)} className={`px-3.5 py-1.5 rounded-full border text-sm transition ${tab===g.id?"text-black font-semibold":"border-[var(--line)] bg-[var(--surface)] text-[var(--ash2)]"}`}
+          style={tab===g.id?{background:g.color,borderColor:g.color}:{}}>{g.name}</button>))}
+    </div>
+    <div className="overflow-x-auto rounded-xl border" style={{borderColor:G.color+"88"}}>
+      <table className="w-full text-sm min-w-[680px]">
+        <thead><tr className="bg-[var(--surface2)] text-left">{G.cols.map(c=><th key={c} className="p-3 font-display" style={{color:G.color}}>{c}</th>)}</tr></thead>
+        <tbody className="[&_td]:p-3 [&_td]:align-top [&_tr]:border-t [&_tr]:border-[var(--line)] text-[var(--ash2)]">
+          {G.rows.map(r=>(
+            <tr key={r[0]}><td className="font-semibold text-[var(--text)]">{r[0]}</td><td className="whitespace-nowrap"><Keyboard size={14} className="inline mr-1.5 text-[var(--ash)]"/>{r[1]}</td><td className="whitespace-nowrap"><Gamepad2 size={14} className="inline mr-1.5 text-[var(--ash)]"/>{r[2]}</td><td>{r[3]}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p className="text-sm text-[var(--ash)] mt-3">One input language for all five fighters — learn the Aghori in Bhu Loka and Yamaduta, Dakini, Naga and Kapalika are already in your hands when they join. Every binding remappable on keyboard + mouse and controller; mouse-aimed trishul throw is the PC-first feature.</p>
+  </div>;
+}
+
+/* ---------- First playable prototype ---------- */
+const PROTO_WEEKS=[
+{week:"WEEK 1",title:"Arena + Hero Controller",color:"#f97316",goal:"The Aghori moves like a beat 'em up hero in a smashana that reads at a glance.",items:["Smashana arena greybox: pyres, Ganga edge, invisible walls, side camera with 3D depth lanes","Hero controller: walk, run, ash dash, jump — game feel before combat","Keyboard + mouse and controller both driving the same character from day one"],exit:"Run laps of the arena on both inputs; movement alone feels good."},
+{week:"WEEK 2",title:"Combat + Bhuta / Pisacha AI",color:"#d4a017",goal:"Light, heavy and air strings land with weight; two enemy types make waves worth fighting.",items:["Light ×4, heavy launcher, air light ×3, air heavy dive, dodge with i-frames","Bhuta swarm-grab AI and Pisacha fast pack / wall-jump AI","Waves of 3, then 5, then 8 — spawn from pyres and the Ganga steps"],exit:"Clear all three waves without a health bar on screen and want another run."},
+{week:"WEEK 3",title:"Combat Feel + Damru",color:"#e11d48",goal:"Hits feel like hits. The damru becomes the panic button players reach for.",items:["Hit-stop, camera shake, ash VFX on every connect; enemy flash and knockback tuning","Damru shockwave (Q / LB): 360° knockback, cooldown, latch shake-off","Health, death and instant restart — dying costs five seconds, not a loading screen"],exit:"A surrounded player escapes with the damru and grins instead of quitting."},
+{week:"WEEK 4",title:"Vetala Mini-Boss + Stage Flow",color:"#8b5cf6",goal:"Stage 1 plays start to finish as a 10-minute slice a stranger can finish.",items:["Mini-boss: Vetala on the Pyre — long-arm grab, throw, burning body, weak after its slam","Stage flow: intro walk, waves, gate lock, mini-boss, clear, one Guru Skull line","Playtest with five people who have never seen the GDD; tune wave sizes from their deaths"],exit:"Success test below — replay without story."},
+];
+
+type PlaytestNote={id:string;value:{text:string};created_at?:string};
+async function recordsApi(action:string,args:Record<string,unknown>){
+  const response=await fetch("actions",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,args})});
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok||payload?.error)throw new Error(payload?.error||"Saved notes are unavailable right now.");
+  return payload?.data;
+}
+function PlaytestNotes(){
+  const [notes,setNotes]=useState<PlaytestNote[]>([]);
+  const [draft,setDraft]=useState("");
+  const [status,setStatus]=useState("Loading saved playtest notes…");
+  const [busy,setBusy]=useState(false);
+  const pendingKey=useRef<string|null>(null);
+  const reload=async()=>{
+    const data=await recordsApi("records.list",{collection:"playtest_notes"});
+    setNotes(Array.isArray(data?.records)?data.records:[]);
+  };
+  useEffect(()=>{let live=true;(async()=>{try{const data=await recordsApi("records.list",{collection:"playtest_notes"});if(live){setNotes(Array.isArray(data?.records)?data.records:[]);setStatus("");}}catch{if(live)setStatus("Saved notes are unavailable right now.");}})();return()=>{live=false;};},[]);
+  const addNote=async()=>{
+    const text=draft.trim();
+    if(!text){setStatus("Write a playtest note first.");return;}
+    if(!pendingKey.current)pendingKey.current=typeof crypto!=="undefined"&&"randomUUID"in crypto?crypto.randomUUID():`note-${Date.now()}-${Math.random()}`;
+    setBusy(true);
+    try{
+      await recordsApi("records.create",{collection:"playtest_notes",value:{text},idempotency_key:pendingKey.current});
+      pendingKey.current=null;setDraft("");
+      await reload();setStatus("Playtest note saved.");
+    }catch(e){setStatus(e instanceof Error?e.message:"Could not save that note.");}
+    setBusy(false);
+  };
+  const removeNote=async(id:string)=>{
+    setBusy(true);
+    try{await recordsApi("records.delete",{collection:"playtest_notes",id});await reload();setStatus("Playtest note deleted.");}
+    catch(e){setStatus(e instanceof Error?e.message:"Could not delete that note.");}
+    setBusy(false);
+  };
+  return <div className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+    <h3 className="font-display text-xl font-bold text-[var(--gold2)]">Playtest Notes</h3>
+    <p className="text-sm text-[var(--ash2)] mt-1">Record what playtesters did in Stage 1 — especially whether they wanted to replay it without the story.</p>
+    <div className="flex flex-col sm:flex-row gap-2 mt-4">
+      <label className="sr-only" htmlFor="playtest-note">Playtest note</label>
+      <input id="playtest-note" value={draft} onChange={e=>{setDraft(e.target.value);pendingKey.current=null;}} onKeyDown={e=>{if(e.key==="Enter")addNote();}} placeholder="e.g. Died to Pisacha wave, hit restart immediately" className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--bg2)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--ash)]"/>
+      <button onClick={addNote} disabled={busy} className="rounded-xl bg-[var(--fire)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy?"Saving…":"Add note"}</button>
+    </div>
+    {status&&<p role="status" className="text-sm text-[var(--ash2)] mt-3">{status}</p>}
+    {notes.length===0?<p className="text-sm text-[var(--ash)] mt-3">No playtest notes yet.</p>:
+    <ul className="mt-3 space-y-2">{notes.map(n=>(
+      <li key={n.id} className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg2)] px-3.5 py-3">
+        <span className="min-w-0 flex-1 text-sm text-[var(--ash2)] [overflow-wrap:anywhere]">{n.value?.text}</span>
+        <button onClick={()=>removeNote(n.id)} disabled={busy} aria-label="Delete playtest note" className="shrink-0 rounded-lg border border-[var(--line)] p-1.5 text-[var(--ash)] hover:text-[var(--fire)] disabled:opacity-60"><Trash2 size={15}/></button>
+      </li>))}</ul>}
+  </div>;
+}
+
+function PrototypePlan(){
+  const [week,setWeek]=useState(0);
+  const W=PROTO_WEEKS[week];
+  const timeline:[string,string,string][]=[
+    ["0:00–1:00","Intro walk","Dawn ghats, burning pyres, broken trishul in hand. Guru Skull delivers one line. Movement taught by walking, not text."],
+    ["1:00–3:00","Wave 1 — Bhuta ×3","Swarm grabbers teach light ×4 and the latch shake-off. Forgiving, funny, fast."],
+    ["3:00–5:00","Wave 2 — Pisacha ×5","Fast pack with wall-jumps teaches heavy launcher, air strings and watching your back."],
+    ["5:00–7:00","Wave 3 — Mixed ×8","Bhuta + Pisacha together; first surround teaches the damru shockwave. Gate locks behind you."],
+    ["7:00–9:00","Mini-Boss — Vetala on the Pyre","Long-arm grab and throw, burning body, weak window after its slam. Everything learned, examined."],
+    ["9:00–10:00","Clear","Pyre collapses, gate opens toward the Ganga ghat. Guru Skull line. Stage clear — replay prompt."]];
+  const buildOrder:[string,string][]=[
+    ["1 · Arena","Kashi Smashana: pyres as landmarks and hazards, Ganga at the back, invisible walls, side camera with real 3D depth lanes — beat 'em up readability, PC 3D space."],
+    ["2 · Hero Controller","Walk, run, ash dash, light, heavy, air string, dodge. No Bhairava Form yet — the base kit must be fun naked."],
+    ["3 · Enemy AI","Bhuta and Pisacha only. Waves of 3 / 5 / 8. If two enemy types cannot make three good waves, forty types will not save the game."],
+    ["4 · Combat Feel","Hit-stop, screen shake, ash VFX, damru shockwave, health, death, instant restart. Feel is the feature."],
+    ["5 · Mini-Boss","Vetala on the Pyre: grab, throw, burning body, weak after the slam. One boss pattern, taught by the waves before it."],
+    ["6 · Stage Flow","Intro, waves, gate lock, mini-boss, clear, Guru Skull line. A beginning, a middle and an end in 10 minutes."]];
+  const checklist:[string,string[]][]=[
+    ["Arena",["Pyres, Ganga edge, invisible walls placed","Side camera + 3D depth lanes readable at 1080p and ultrawide","Gate lock / unlock triggers working"]],
+    ["Hero",["Walk / run / ash dash / jump","Light ×4 · heavy launcher · air ×3 · air dive · dodge i-frames","Keyboard + mouse and controller parity"]],
+    ["Enemies",["Bhuta swarm grab + latch shake-off","Pisacha pack + wall-jump","Waves 3 / 5 / 8 spawning cleanly"]],
+    ["Feel",["Hit-stop + shake + ash VFX tuned","Damru shockwave with cooldown","Health, death, instant restart"]],
+    ["Mini-Boss",["Vetala grab / throw / burning body","Weak window after the slam","Boss health bar + gate arena lock"]],
+    ["Flow",["Intro walk + Guru Skull line","Clear state + replay prompt","60 FPS locked on minimum-spec PC"]]];
+  return <div>
+    <div className="rounded-2xl border-2 border-[var(--fire)] bg-[var(--surface)] p-5 sm:p-6 mb-4">
+      <p className="flex items-center gap-2 text-[11px] tracking-[.25em] font-bold text-[var(--fire)]"><Target size={15}/> THE GOAL</p>
+      <p className="font-display text-xl sm:text-2xl font-bold mt-2 leading-snug">Prove the beat 'em up is fun in Unreal on PC — Stage 1, Kashi Smashana, 10 minutes, nothing else.</p>
+      <p className="text-sm text-[var(--ash2)] mt-2 leading-relaxed">No Bhairava Form, no tantra tree, no other lokas, no co-op. One arena, one hero, two enemy types, one mini-boss. If Stage 1 is not fun, the other 77 stages do not matter.</p>
+      <div className="flex flex-wrap gap-2 mt-4">
+        {["UNREAL ENGINE","PC ONLY","10-MINUTE SLICE","1 ARENA","2 ENEMY TYPES","1 MINI-BOSS"].map(p=>(
+          <span key={p} className="rounded-full border border-[var(--gold)]/60 bg-[var(--bg2)] px-3 py-1 text-[11px] font-bold tracking-[.15em] text-[var(--gold2)]">{p}</span>))}
+      </div>
+    </div>
+
+    <h3 className="font-display text-xl font-bold text-[var(--gold2)] mt-6 mb-3 flex items-center gap-2"><Timer size={19} className="text-[var(--fire)]"/>The 10 Minutes, Minute by Minute</h3>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {timeline.map(t=>(
+        <div key={t[0]} className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
+          <p className="text-xs font-bold tracking-[.15em] text-[var(--fire)]">{t[0]}</p>
+          <p className="font-display font-bold mt-1">{t[1]}</p>
+          <p className="text-sm text-[var(--ash2)] mt-1 leading-relaxed">{t[2]}</p>
+        </div>))}
+    </div>
+    <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
+      <span className="text-[var(--ash)]">Wave sizes:</span>
+      {[3,5,8].map((n,i)=>(
+        <span key={n} className="flex items-center gap-2">
+          <span className="rounded-lg border border-[var(--line)] bg-[var(--bg2)] px-3 py-1.5 font-semibold">{["Bhuta","Pisacha","Mixed"][i]} ×{n}</span>
+          {i<2&&<ArrowRight size={15} className="text-[var(--gold)]"/>}
+        </span>))}
+      <span className="text-[var(--ash)]">then the Vetala.</span>
+    </div>
+
+    <h3 className="font-display text-xl font-bold text-[var(--gold2)] mt-8 mb-3 flex items-center gap-2"><Hammer size={19} className="text-[var(--fire)]"/>Build Order — In This Order, No Skipping</h3>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {buildOrder.map(b=>(
+        <div key={b[0]} className="rounded-xl border border-[var(--line)] bg-[var(--bg2)] p-4">
+          <p className="font-display font-bold text-[var(--gold2)]">{b[0]}</p>
+          <p className="text-sm text-[var(--ash2)] mt-1.5 leading-relaxed">{b[1]}</p>
+        </div>))}
+    </div>
+
+    <div className="rounded-2xl border border-[var(--gold)] bg-[var(--surface)] p-5 mt-6 text-center">
+      <p className="text-[11px] tracking-[.25em] font-bold text-[var(--gold2)]">SUCCESS TEST</p>
+      <p className="font-display text-xl sm:text-2xl font-black mt-2 leading-snug">The player wants to replay Stage 1 — without the story.</p>
+      <p className="text-sm text-[var(--ash2)] mt-2 max-w-2xl mx-auto">Strip the intro and the Guru Skull line. If a playtester still hits restart to fight the waves and the Vetala cleaner, faster, with a better style rank — the core loop works and the descent gets built. If they only ask what happens next in the story, the combat goes back to Week 2.</p>
+    </div>
+
+    <h3 className="font-display text-xl font-bold text-[var(--gold2)] mt-8 mb-3">Milestones — Week 1 to Week 4</h3>
+    <div className="no-print flex flex-wrap gap-2 mb-3">
+      {PROTO_WEEKS.map((w,i)=>(
+        <button key={w.week} onClick={()=>setWeek(i)} className={`px-3.5 py-1.5 rounded-full border text-sm transition ${week===i?"text-black font-semibold":"border-[var(--line)] bg-[var(--surface)] text-[var(--ash2)]"}`}
+          style={week===i?{background:w.color,borderColor:w.color}:{}}>{w.week} — {w.title}</button>))}
+    </div>
+    <div className="rounded-2xl border bg-[var(--surface)] p-5 mb-4" style={{borderColor:W.color}}>
+      <p className="text-[11px] tracking-[.25em] font-bold" style={{color:W.color}}>{W.week}</p>
+      <h4 className="font-display text-2xl font-black mt-1">{W.title}</h4>
+      <p className="text-sm text-[var(--ash2)] mt-1.5">{W.goal}</p>
+      <ul className="mt-3 space-y-1.5 text-sm text-[var(--ash2)]">
+        {W.items.map(it=><li key={it} className="flex gap-2"><span style={{color:W.color}}>◆</span><span>{it}</span></li>)}
+      </ul>
+      <p className="text-sm mt-3 pt-3 border-t border-[var(--line)]"><b className="text-[var(--gold2)]">Exit criteria:</b> {W.exit}</p>
+    </div>
+    <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+      <table className="w-full text-sm min-w-[620px]">
+        <thead><tr className="bg-[var(--surface2)] text-left"><th className="p-3 font-display text-[var(--gold2)]">Week</th><th className="p-3 font-display text-[var(--gold2)]">Milestone</th><th className="p-3 font-display text-[var(--gold2)]">Deliverable</th><th className="p-3 font-display text-[var(--gold2)]">Exit criteria</th></tr></thead>
+        <tbody className="[&_td]:p-3 [&_td]:align-top [&_tr]:border-t [&_tr]:border-[var(--line)] text-[var(--ash2)]">
+          {PROTO_WEEKS.map((w,i)=>(
+            <tr key={w.week} className={week===i?"bg-[var(--surface2)]":""}>
+              <td className="font-display font-bold whitespace-nowrap" style={{color:w.color}}>{w.week}</td>
+              <td className="font-semibold text-[var(--text)]">{w.title}</td>
+              <td>{w.items.join(" · ")}</td>
+              <td>{w.exit}</td>
+            </tr>))}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 className="font-display text-xl font-bold text-[var(--gold2)] mt-8 mb-3 flex items-center gap-2"><ListChecks size={19} className="text-[var(--fire)]"/>Prototype Checklist</h3>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {checklist.map(([group,items])=>(
+        <div key={group} className="rounded-xl border border-[var(--line)] bg-[var(--bg2)] p-4">
+          <p className="font-display font-bold text-[var(--gold2)]">{group}</p>
+          <ul className="mt-2 space-y-1.5 text-sm text-[var(--ash2)]">
+            {items.map(it=><li key={it} className="flex gap-2"><span className="text-[var(--ash)]">☐</span><span>{it}</span></li>)}
+          </ul>
+        </div>))}
+    </div>
+    <PlaytestNotes/>
+    <p className="text-sm text-[var(--ash)] mt-4">Explicitly out of the prototype: Bhairava Form, tantra tree, trishul throw forks, co-op, other fighters, other lokas, save system beyond restart. Each enters only after the success test passes — in the order the descent unlocks them.</p>
+  </div>;
+}
+
 export default function App(){
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("all");
@@ -97,7 +704,7 @@ export default function App(){
       {/* Sidebar */}
       <aside className="no-print hidden lg:block w-64 shrink-0">
         <div className="sticky h-screen overflow-y-auto px-6 py-8 border-r border-[var(--line)]" style={{top:"var(--safe-area-inset-top)"}}>
-          <div className="flex flex-col items-center text-center mb-8"><Trishul size={56}/><p className="font-display font-black tracking-[.25em] mt-3">BHAIRAVA</p><p className="text-xs text-[var(--ash)] mt-1">Blood of the Smashana<br/>Game Design Document v1.1<br/><span className="text-[var(--gold2)] font-semibold">PC only · Steam</span></p></div>
+          <div className="flex flex-col items-center text-center mb-8"><Trishul size={56}/><p className="font-display font-black tracking-[.25em] mt-3">BHAIRAVA</p><p className="text-xs text-[var(--ash)] mt-1">Blood of the Smashana<br/>Game Design Document v1.2<br/><span className="text-[var(--gold2)] font-semibold">PC only · Steam</span></p></div>
           <nav className="space-y-1">{NAV.map(([id,label])=><a key={id} href={`#${id}`} className="block px-3 py-2 rounded-lg text-sm text-[var(--ash2)] hover:bg-[var(--surface)] hover:text-[var(--gold2)]">{label}</a>)}</nav>
           <div className="mt-8 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-xs leading-relaxed text-[var(--ash)]">
             <p className="text-[var(--gold2)] font-semibold mb-1">Single-file build</p>
@@ -159,6 +766,11 @@ export default function App(){
           </div>
         </section>
 
+        {/* GAME PROGRESSION TREE */}
+        <section id="game-tree"><H sub="The whole descent on one spine: Kashi to Kailasa and back. Unlocks branch left, the growing army and rising difficulty branch right.">Game Progression Tree</H>
+          <GameTree/>
+        </section>
+
         {/* COMBAT */}
         <section id="combat"><H sub="No shield. No block button. Position, aggression and the damru are your defence.">Combat System</H>
           <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
@@ -177,6 +789,11 @@ export default function App(){
             </table>
           </div>
           <p className="text-sm text-[var(--ash)] mt-3 flex gap-2"><ShieldOff size={16} className="text-[var(--fire)] shrink-0 mt-0.5"/> Design rule: every enemy attack is dodgeable or interruptible. Difficulty comes from composition — shield Rakshasa + Pisacha pack + ranged Yogini — never from undodgeable damage.</p>
+        </section>
+
+        {/* HERO MOVE LIST */}
+        <section id="moves"><H sub="Every move the Aghori owns, on PC keyboard + mouse and controller — core kit, the three tantra branches, and how the other four fighters reuse the same inputs.">Hero Move List</H>
+          <MoveList/>
         </section>
 
         {/* FIGHTERS */}
@@ -283,7 +900,7 @@ export default function App(){
         </section>
 
         {/* ENEMIES */}
-        <section id="enemies"><H>Enemy Factions by Loka</H>
+        <section id="enemies"><H sub="The full roster, loka by loka — every enemy's role, its attack, and the weakness the player has already earned by the time they meet it. Filter by loka or read the whole descent.">Enemy List per Loka</H>
           <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="w-full text-sm min-w-[620px]">
               <thead><tr className="bg-[var(--surface2)] text-left"><th className="p-3 font-display text-[var(--gold2)]">Loka</th><th className="p-3 font-display text-[var(--gold2)]">Faction</th><th className="p-3 font-display text-[var(--gold2)]">Signature behaviour</th></tr></thead>
@@ -298,6 +915,7 @@ export default function App(){
               </tbody>
             </table>
           </div>
+          <EnemyList/>
         </section>
 
         {/* PROGRESSION */}
@@ -307,6 +925,11 @@ export default function App(){
             <Card title="Tantra Tree">Three branches per fighter: Trishul (damage/throw), Damru (control/cooldown), Kapala (soul economy). Respec free at any pyre shrine.</Card>
             <Card title="Prongs as Power">Each recovered prong is a permanent moveset upgrade: forked throw (46), storm recall (61), full trishul + Bhairava Form mastery (78).</Card>
           </div>
+        </section>
+
+        {/* CHARACTER PROGRESSION TREE */}
+        <section id="character-tree"><H sub="Four branches for the Aghori, six tiers aligned to the six lokas — plus a three-branch tree for every fighter who joins the descent.">Character Progression Tree</H>
+          <CharacterTree/>
         </section>
 
         {/* COOP / REPLAY */}
@@ -369,6 +992,8 @@ export default function App(){
                   ["Damru shockwave","Q","LB"],
                   ["Kapala","R","RB"],
                   ["Bhairava Form","V","LT + RT"],
+                  ["Parry (Kapala counter)","C (tap on impact)","LT (tap on impact)"],
+                  ["Grab / throw (staggered enemy)","E (context prompt)","A (context prompt)"],
                   ["Lock-on","Tab / Middle mouse","R3 (right stick click)"],
                   ["Interact / co-op ping","E","D-pad ↑"],
                   ["Pause / Map of the descent","Esc / M","Menu / View"]].map(r=>(
@@ -377,6 +1002,11 @@ export default function App(){
             </table>
           </div>
           <p className="text-sm text-[var(--ash)] mt-3">Every binding is remappable on both schemes. Vibration on damru and boss gates (toggleable), stick deadzone and mouse sensitivity sliders, and separate aim-assist strength for controller trishul throws.</p>
+        </section>
+
+        {/* FIRST PLAYABLE PROTOTYPE */}
+        <section id="prototype"><H sub="Stage 1 — Kashi Smashana — as a 10-minute Unreal slice on PC. Build order, minute-by-minute flow, Week 1–4 milestones and the checklist that gates the other 77 stages.">First Playable Prototype Plan</H>
+          <PrototypePlan/>
         </section>
 
         {/* PRODUCTION */}
@@ -402,7 +1032,7 @@ export default function App(){
           <footer className="text-center pt-10 pb-4">
             <div className="flex justify-center"><Trishul size={40}/></div>
             <p className="font-display tracking-[.25em] text-sm mt-3 text-[var(--gold)]">BHAIRAVA — BLOOD OF THE SMASHANA</p>
-            <p className="text-xs text-[var(--ash)] mt-1 flex items-center justify-center gap-1.5"><Heart size={12} className="text-[var(--fire)]"/> GDD v1.1 · PC / Steam · 78 stages · 6 lokas · 1 gatekeeper</p>
+            <p className="text-xs text-[var(--ash)] mt-1 flex items-center justify-center gap-1.5"><Heart size={12} className="text-[var(--fire)]"/> GDD v1.2 · PC / Steam · 78 stages · 6 lokas · 1 gatekeeper</p>
           </footer>
         </section>
       </main>
